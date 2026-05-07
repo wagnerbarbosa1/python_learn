@@ -1,0 +1,2 @@
+model,rmse,mae,mape,r2,split
+CHRONOS-EW-BASE,8641.39,7842.78,3.5,-426.48,test

@@ -1,0 +1,2 @@
+model,rmse,mae,mape,r2,split
+CHRONOS-EW-MINI,9328.08,8380.84,3.76,-352.01,test
