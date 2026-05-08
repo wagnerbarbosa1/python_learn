@@ -36,7 +36,7 @@ class ExpandingWindow:
     def get_n_splits(self, X=None, y=None, groups=None):
         return self.n_splits
     
-df = pd.read_csv("/home/wagner-barbosa/Python_Learn/Mlforecast/Tests/dataset_jesuino_w_id_29.csv")
+df = pd.read_csv("/home/wagner-barbosa/Python_Learn/Projects/CHRONOS/dataset_no_lags_chronos_id.csv")
 df["timestamp"] = pd.to_datetime(df["timestamp"])
 
 # Data e hora atuais
@@ -73,8 +73,8 @@ pipeline = Chronos2Pipeline.from_pretrained(
 
 expanding_window_test = ExpandingWindow(
     n_samples=len(df),
-    trainw= 730, #o tamanho da janela inicial
-    testw=7, #teste e passo
+    trainw= 7560, #o tamanho da janela inicial
+    testw=2, #teste e passo
 )
 
 best_rmse_EW_val = float("inf")
