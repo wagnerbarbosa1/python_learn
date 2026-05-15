@@ -21,7 +21,7 @@ class ExpandingWindow:
 
     def split(self, X, y=None, groups=None):
         for i, k in enumerate(range(self.trainw, self.n_samples, self.testw)):
-            #           k provavelmente é o conjunto de treinamento, 365 ou 730
+            #           k é o conjunto de treinamento
             trainidxs = slice(0, k)
             testidxs = slice(k, k + self.testw)
 
@@ -53,7 +53,7 @@ if not os.path.exists(output_dir):
 metrics_file = os.path.join(output_dir, f"metrics-chronos_{timestamp}.csv")
 
 with open(metrics_file, "w") as f: #with garante que eu abra e feche o arquivo
-    f.write("model,rmse,mae,mape,r2,split\n")
+    f.write("model,rmse0,mae0,mape0,r20,rmse1,mae1,mape1,r21split\n")
 
 # CSV com ytrue e yhat
 output_dir2 = "output_ytrue_yhat_oficial"
@@ -73,20 +73,12 @@ pipeline = Chronos2Pipeline.from_pretrained(
 
 expanding_window_test = ExpandingWindow(
     n_samples=len(df),
-    trainw= 7560, #o tamanho da janela inicial
+    trainw= 385, #o tamanho da janela inicial
     testw=2, #teste e passo
 )
 
-best_rmse_EW_val = float("inf")
-best_mae_EW_val = None
-best_mape_EW_val = None
-best_r2_EW_val = None
-best_params_EW = None
-
-resultsEW_val = dict(ytrue=[], yhat=[]) #entender melhor as estruturas de dicionario
-scoringEW_val = dict(rmse=[], mae=[], mape=[], r2=[])
-
-print("Expanding Window")
+resultsEW_val = dict(ytrue0=[], ytrue1=[], yhat0=[], yhat1=[])
+print("Start Expanding Window")
 
 for i, (trainidxs, testidxs) in enumerate(expanding_window_test.split(df)):
     # Dados de treino
@@ -98,76 +90,57 @@ for i, (trainidxs, testidxs) in enumerate(expanding_window_test.split(df)):
 
     predictions = pipeline.predict_df(
         context_df,
-        id_column="unique_id",
-        future_df=context_future,
+        id_column="unique_id", #identificador de série temporal, se igual p/ todas as linhas então todas as linhas pertencem a mesma serie temporal
+        future_df=context_future, #covariates futuras
         timestamp_column="timestamp",
+        batch_size=1, #o tamanho do batch são quantas séries ele vai prever.
         quantile_levels=[0.1, 0.5, 0.9],
         prediction_length=len(y_t),
         target="water_produced"
 )
 
-    median = predictions["0.5"]
+    median = np.array(predictions["0.5"])
     ytrue = y_t["water_produced"]
+    resultsEW_val["ytrue0"].append(ytrue.iloc[0]) #append adiciona os valores em blocos (tanto faz se é string, macaco, banana)
 
-    resultsEW_val["ytrue"].append(ytrue) #append adiciona os valores em blocos (tanto faz se é string, macaco, banana)
-    resultsEW_val["yhat"].append(median)
+    if len(median) == 1:
+        resultsEW_val["yhat0"].append(median[0])
+        resultsEW_val["yhat1"].append(np.nan)
+        resultsEW_val["ytrue1"].append(np.nan)
+        print(f"{i}\nEnd Expanding Window\n")
+        break
+    
+    resultsEW_val["ytrue1"].append(ytrue.iloc[1])
+    resultsEW_val["yhat0"].append(median[0])
+    resultsEW_val["yhat1"].append(median[1])
 
     print(i)
 
-ytrue_val_EW = []
-yhat_val_EW = []
 
-# Percorre os resultados e concatena os valores de cada array
-for i in range(len(resultsEW_val["ytrue"])):
-    ytrue_val_EW.extend(resultsEW_val["ytrue"][i]) #extend adiciona os valores individualmente iteravelmente
-    yhat_val_EW.extend(resultsEW_val["yhat"][i])
+df_result = pd.DataFrame(resultsEW_val)
 
-# Converte as listas para arrays numpy
-ytrue_val = np.array(ytrue_val_EW)
-yhat_val = np.array(yhat_val_EW)
+rmse0 = round(np.sqrt(mean_squared_error(df_result["ytrue0"], df_result["yhat0"])), 2)
+mae0 = round(mean_absolute_error(df_result["ytrue0"], df_result["yhat0"]), 2)
+mape0 = round(mean_absolute_percentage_error(df_result["ytrue0"], df_result["yhat0"]), 2)
+r20 = round(r2_score(df_result["ytrue0"], df_result["yhat0"]), 2)
 
-for i in range(len(resultsEW_val["ytrue"])):
-    ytrue_last = resultsEW_val["ytrue"][i]
-    yhat_last = resultsEW_val["yhat"][i]
+rmse1 = round(np.sqrt(mean_squared_error(df_result["ytrue1"].dropna(), df_result["yhat1"].dropna())), 2)
+mae1 = round(mean_absolute_error(df_result["ytrue1"].dropna(), df_result["yhat1"].dropna()), 2)
+mape1 = round(mean_absolute_percentage_error(df_result["ytrue1"].dropna(), df_result["yhat1"].dropna()), 2)
+r21 = round(r2_score(df_result["ytrue1"].dropna(), df_result["yhat1"].dropna()), 2)
 
-    if len(ytrue_last) == 0: #?? teria como ytrue_last ser 0?
-        continue
+print("RMSE : ", rmse0)
+print("R2 : ", r20)
+print("MAE : ", mae0)
+print("MAPE : ", mape0)
 
-    rmse = np.sqrt(mean_squared_error(ytrue_last, yhat_last))
-    mae = mean_absolute_error(ytrue_last, yhat_last)
-    mape = mean_absolute_percentage_error(ytrue_last, yhat_last)
-    r2 = r2_score(ytrue_last, yhat_last)
-    
-    scoringEW_val["rmse"].append(rmse)
-    scoringEW_val["mae"].append(mae)
-    scoringEW_val["mape"].append(mape)
-    scoringEW_val["r2"].append(r2)
+print("\nRMSE : ", rmse1)
+print("R2 : ", r21)
+print("MAE : ", mae1)
+print("MAPE : ", mape1)
 
-rmse_mean = round(np.mean(scoringEW_val["rmse"]), 2)
-mae_mean = round(np.mean(scoringEW_val["mae"]), 2)
-mape_mean = round((np.mean(scoringEW_val["mape"]) * 100), 2)
-r2_mean = round(np.mean(scoringEW_val["r2"]), 2)
-
-if rmse_mean < best_rmse_EW_val: #Nao tinha o porque dessa verificação aqui
-    best_rmse_EW_val = rmse_mean
-    best_mae_EW_val = mae_mean
-    best_mape_EW_val = mape_mean
-    best_r2_EW_val = r2_mean
-
-print("Best_RMSE_EW_Val : ", best_rmse_EW_val)
-print("Best_R2_EW_Val:", best_r2_EW_val)
-print("Best_MAE_EW_Val:", best_mae_EW_val)
-print("Best_MAPE_EW_Val:", best_mape_EW_val)
-
-# Salva as melhores metricas
+# Salva as metricas
 with open(metrics_file, "a") as f:
-    f.write(f"CHRONOS-EW,{rmse_mean},{mae_mean},{mape_mean},{r2_mean},test\n")
+    f.write(f"CHRONOS-EW,{rmse0},{mae0},{mape0},{r20},{rmse1},{mae1},{mape1},{r21},test\n")
 
-# Escrever os valores reais e previstos em arquivo CSV
-for i in range(len(resultsEW_val["ytrue"])):
-    ytrue = resultsEW_val["ytrue"][i]
-    yhat = resultsEW_val["yhat"][i]
-
-    with open(values_file, "a") as f: #w destroi tudo e escreve ali, "a" pula uma linha e escreve
-        for true, pred in zip(ytrue, yhat): #zip pega duas listas ou arrays e junta elas par a par, mas poderia usar muito bem a sintaxe padrao de indice i
-            f.write(f"CHRONOS-EW,{true},{pred}\n")
+df_result.to_csv(values_file, index=True)
