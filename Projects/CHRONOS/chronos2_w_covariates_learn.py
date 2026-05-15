@@ -1,5 +1,5 @@
 import pandas as pd
-from chronos import Chronos2Pipeline
+from chronos import Chronos2Pipeline, ChronosPipeline
 import numpy as np
 import torch
 import os
@@ -39,34 +39,8 @@ class ExpandingWindow:
 df = pd.read_csv("/home/wagner-barbosa/Python_Learn/Projects/CHRONOS/dataset_no_lags_chronos_id.csv")
 df["timestamp"] = pd.to_datetime(df["timestamp"])
 
-# Data e hora atuais
-current_time = datetime.datetime.now()
-
-# Formatação data e hora
-timestamp = current_time.strftime("%Y-%m-%d-%H-%M-%S")
-
-# diretórios
-output_dir = "output_oficial"
-if not os.path.exists(output_dir):
-    os.makedirs(output_dir)
-
-metrics_file = os.path.join(output_dir, f"metrics-chronos_{timestamp}.csv")
-
-with open(metrics_file, "w") as f: #with garante que eu abra e feche o arquivo
-    f.write("model,rmse0,mae0,mape0,r20,rmse1,mae1,mape1,r21split\n")
-
-# CSV com ytrue e yhat
-output_dir2 = "output_ytrue_yhat_oficial"
-if not os.path.exists(output_dir2):
-    os.makedirs(output_dir2)
-
-values_file = os.path.join(output_dir2, f"results_chronos-{timestamp}.csv")
-
-with open(values_file, "w") as f:
-    f.write("model,ytrue,yhat\n")  # Cabeçalho do CSV
-
 pipeline = Chronos2Pipeline.from_pretrained(
-    "amazon/chronos-2",
+    "amazon/chronos-t5-large",
     device_map="cuda",
     torch_dtype=torch.bfloat16 #é um tipo bom para IA porque representa grandes escalas sem usar tanta memoria quanto float32
 )
@@ -139,8 +113,34 @@ print("R2 : ", r21)
 print("MAE : ", mae1)
 print("MAPE : ", mape1)
 
+# Data e hora atuais
+current_time = datetime.datetime.now()
+
+# Formatação data e hora
+timestamp = current_time.strftime("%Y-%m-%d-%H-%M-%S")
+
+# diretórios
+output_dir = "chronos_metrics_directory"
+if not os.path.exists(output_dir):
+    os.makedirs(output_dir)
+
+metrics_file = os.path.join(output_dir, f"metrics_chronos_{timestamp}.csv")
+
+with open(metrics_file, "w") as f: #with garante que eu abra e feche o arquivo
+    f.write("model,rmse0,mae0,mape0,r20,rmse1,mae1,mape1,r21,split\n")
+
+# CSV com ytrue e yhat
+output_dir2 = "chronos_forecast_yhat_ytrue"
+if not os.path.exists(output_dir2):
+    os.makedirs(output_dir2)
+
+values_file = os.path.join(output_dir2, f"results_chronos_{timestamp}.csv")
+
+with open(values_file, "w") as f:
+    f.write("model,ytrue,yhat\n")  # Cabeçalho do CSV
+
 # Salva as metricas
 with open(metrics_file, "a") as f:
     f.write(f"CHRONOS-EW,{rmse0},{mae0},{mape0},{r20},{rmse1},{mae1},{mape1},{r21},test\n")
 
-df_result.to_csv(values_file, index=True)
+df_result.to_csv(values_file, index=False)
