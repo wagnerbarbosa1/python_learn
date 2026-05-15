@@ -9,37 +9,24 @@ from sklearn.metrics import mean_squared_error, mean_absolute_error, mean_absolu
 
 
 class ExpandingWindow:
-    def __init__(self, n_samples, trainw, testw):
+    def __init__(self, n_samples, trainw, step, horizon):
         self.n_samples = n_samples
         self.trainw = trainw
-        self.testw = testw
+        self.step = step
+        self.horizon = horizon
 
-        self.n_splits = np.ceil((self.n_samples - self.trainw) / testw)
-
-        assert n_samples != self.trainw
-        assert self.testw > 0
-
-    def split(self, X, y=None, groups=None):
-        for i, k in enumerate(range(self.trainw, self.n_samples, self.testw)):
+    def split(self):
+        for k in range(self.trainw, self.n_samples - self.horizon + 1, self.step): #+1 só porque o range exclui o limite superior
             #           k é o conjunto de treinamento
             trainidxs = slice(0, k)
-            testidxs = slice(k, k + self.testw)
-
-            if i + 1 == self.n_splits:
-                testidxs = slice(k, self.n_samples)
+            testidxs = slice(k, k + self.horizon)
 
             yield trainidxs, testidxs
-
-            if i + 1 == self.n_splits:
-                break
-
-    def get_n_splits(self, X=None, y=None, groups=None):
-        return self.n_splits
     
 df = pd.read_csv("/home/wagner-barbosa/Python_Learn/Projects/CHRONOS/dataset_no_lags_chronos_id.csv")
 df["timestamp"] = pd.to_datetime(df["timestamp"])
 
-pipeline = Chronos2Pipeline.from_pretrained(
+pipeline = ChronosPipeline.from_pretrained(
     "amazon/chronos-t5-large",
     device_map="cuda",
     torch_dtype=torch.bfloat16 #é um tipo bom para IA porque representa grandes escalas sem usar tanta memoria quanto float32
@@ -48,13 +35,14 @@ pipeline = Chronos2Pipeline.from_pretrained(
 expanding_window_test = ExpandingWindow(
     n_samples=len(df),
     trainw= 385, #o tamanho da janela inicial
-    testw=2, #teste e passo
+    step=1,
+    horizon=2 #teste e passo
 )
 
 resultsEW_val = dict(ytrue0=[], ytrue1=[], yhat0=[], yhat1=[])
 print("Start Expanding Window")
 
-for i, (trainidxs, testidxs) in enumerate(expanding_window_test.split(df)):
+for i, (trainidxs, testidxs) in enumerate(expanding_window_test.split()):
     # Dados de treino
     context_df = df[trainidxs] 
 
@@ -65,25 +53,19 @@ for i, (trainidxs, testidxs) in enumerate(expanding_window_test.split(df)):
     predictions = pipeline.predict_df(
         context_df,
         id_column="unique_id", #identificador de série temporal, se igual p/ todas as linhas então todas as linhas pertencem a mesma serie temporal
-        future_df=context_future, #covariates futuras
+        #future_df=context_future, #covariates futuras
         timestamp_column="timestamp",
-        batch_size=1, #o tamanho do batch são quantas séries ele vai prever.
+        #batch_size=1, #o tamanho do batch são quantas séries ele vai prever.
         quantile_levels=[0.1, 0.5, 0.9],
-        prediction_length=len(y_t),
+        prediction_length=expanding_window_test.horizon,
         target="water_produced"
 )
 
     median = np.array(predictions["0.5"])
-    ytrue = y_t["water_produced"]
-    resultsEW_val["ytrue0"].append(ytrue.iloc[0]) #append adiciona os valores em blocos (tanto faz se é string, macaco, banana)
 
-    if len(median) == 1:
-        resultsEW_val["yhat0"].append(median[0])
-        resultsEW_val["yhat1"].append(np.nan)
-        resultsEW_val["ytrue1"].append(np.nan)
-        print(f"{i}\nEnd Expanding Window\n")
-        break
+    ytrue = y_t["water_produced"]
     
+    resultsEW_val["ytrue0"].append(ytrue.iloc[0]) #append adiciona os valores em blocos (tanto faz se é string, macaco, banana)
     resultsEW_val["ytrue1"].append(ytrue.iloc[1])
     resultsEW_val["yhat0"].append(median[0])
     resultsEW_val["yhat1"].append(median[1])

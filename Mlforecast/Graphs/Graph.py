@@ -1,7 +1,7 @@
 import pandas as pd
 import matplotlib.pyplot as plt
 
-df = pd.read_csv("/home/wagner-barbosa/Python_Learn/output_chronos_formated/df_chronos2_w_covariates_23_12.csv")
+df = pd.read_csv("/home/wagner-barbosa/Python_Learn/chronos_forecast_yhat_ytrue/results_chronos_2026-05-15-02-00-53.csv")
 #df['ds'] = pd.to_datetime(df['ds'])
 
 #df = pd.read_csv("/home/wagner-barbosa/Python_Learn/output_chronos_formated/df_chronos2__27_03_2026.csv")
