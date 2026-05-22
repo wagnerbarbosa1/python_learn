@@ -23,11 +23,11 @@ class ExpandingWindow:
 
             yield trainidxs, testidxs
     
-df = pd.read_csv("/home/wagner-barbosa/Python_Learn/Projects/CHRONOS/dataset_no_lags_chronos_id.csv")
-df["timestamp"] = pd.to_datetime(df["timestamp"])
+df = pd.read_csv("/home/wagner-barbosa/Python_Learn/df_chronos2_N_covariates_no_repeat.csv")
+#df["timestamp"] = pd.to_datetime(df["timestamp"])
 
-pipeline = ChronosPipeline.from_pretrained(
-    "amazon/chronos-t5-large",
+pipeline = Chronos2Pipeline.from_pretrained(
+    "amazon/chronos-2",
     device_map="cuda",
     torch_dtype=torch.bfloat16 #é um tipo bom para IA porque representa grandes escalas sem usar tanta memoria quanto float32
 )
@@ -53,9 +53,9 @@ for i, (trainidxs, testidxs) in enumerate(expanding_window_test.split()):
     predictions = pipeline.predict_df(
         context_df,
         id_column="unique_id", #identificador de série temporal, se igual p/ todas as linhas então todas as linhas pertencem a mesma serie temporal
-        #future_df=context_future, #covariates futuras
+        future_df=context_future, #covariates futuras
         timestamp_column="timestamp",
-        #batch_size=1, #o tamanho do batch são quantas séries ele vai prever.
+        batch_size=1, #o tamanho do batch são quantas séries ele vai prever.
         quantile_levels=[0.1, 0.5, 0.9],
         prediction_length=expanding_window_test.horizon,
         target="water_produced"
@@ -75,15 +75,15 @@ for i, (trainidxs, testidxs) in enumerate(expanding_window_test.split()):
 
 df_result = pd.DataFrame(resultsEW_val)
 
-rmse0 = round(np.sqrt(mean_squared_error(df_result["ytrue0"], df_result["yhat0"])), 2)
-mae0 = round(mean_absolute_error(df_result["ytrue0"], df_result["yhat0"]), 2)
-mape0 = round(mean_absolute_percentage_error(df_result["ytrue0"], df_result["yhat0"]), 2)
-r20 = round(r2_score(df_result["ytrue0"], df_result["yhat0"]), 2)
+rmse0 = round(np.sqrt(mean_squared_error(df_result["ytrue0"], df_result["yhat0"])), 3)
+mae0 = round(mean_absolute_error(df_result["ytrue0"], df_result["yhat0"]), 3)
+mape0 = round(mean_absolute_percentage_error(df_result["ytrue0"], df_result["yhat0"]), 3)
+r20 = round(r2_score(df_result["ytrue0"], df_result["yhat0"]), 3)
 
-rmse1 = round(np.sqrt(mean_squared_error(df_result["ytrue1"].dropna(), df_result["yhat1"].dropna())), 2)
-mae1 = round(mean_absolute_error(df_result["ytrue1"].dropna(), df_result["yhat1"].dropna()), 2)
-mape1 = round(mean_absolute_percentage_error(df_result["ytrue1"].dropna(), df_result["yhat1"].dropna()), 2)
-r21 = round(r2_score(df_result["ytrue1"].dropna(), df_result["yhat1"].dropna()), 2)
+rmse1 = round(np.sqrt(mean_squared_error(df_result["ytrue1"].dropna(), df_result["yhat1"].dropna())), 3)
+mae1 = round(mean_absolute_error(df_result["ytrue1"].dropna(), df_result["yhat1"].dropna()), 3)
+mape1 = round(mean_absolute_percentage_error(df_result["ytrue1"].dropna(), df_result["yhat1"].dropna()), 3)
+r21 = round(r2_score(df_result["ytrue1"].dropna(), df_result["yhat1"].dropna()), 3)
 
 print("RMSE : ", rmse0)
 print("R2 : ", r20)
@@ -111,18 +111,15 @@ metrics_file = os.path.join(output_dir, f"metrics_chronos_{timestamp}.csv")
 with open(metrics_file, "w") as f: #with garante que eu abra e feche o arquivo
     f.write("model,rmse0,mae0,mape0,r20,rmse1,mae1,mape1,r21,split\n")
 
+# Salva as metricas
+with open(metrics_file, "a") as f:
+    f.write(f"CHRONOS-EW,{rmse0},{mae0},{mape0},{r20},{rmse1},{mae1},{mape1},{r21},test\n")
+
 # CSV com ytrue e yhat
 output_dir2 = "chronos_forecast_yhat_ytrue"
 if not os.path.exists(output_dir2):
     os.makedirs(output_dir2)
 
 values_file = os.path.join(output_dir2, f"results_chronos_{timestamp}.csv")
-
-with open(values_file, "w") as f:
-    f.write("model,ytrue,yhat\n")  # Cabeçalho do CSV
-
-# Salva as metricas
-with open(metrics_file, "a") as f:
-    f.write(f"CHRONOS-EW,{rmse0},{mae0},{mape0},{r20},{rmse1},{mae1},{mape1},{r21},test\n")
 
 df_result.to_csv(values_file, index=False)

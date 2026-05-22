@@ -1,7 +1,7 @@
 import pandas as pd
 import matplotlib.pyplot as plt
 
-df = pd.read_csv("/home/wagner-barbosa/Python_Learn/chronos_forecast_yhat_ytrue/results_chronos_2026-05-15-02-00-53.csv")
+df = pd.read_csv("/home/wagner-barbosa/Python_Learn/Mlforecast/Graphs/dataset_w_timestamp_chronos_10_covariates.csv")
 #df['ds'] = pd.to_datetime(df['ds'])
 
 #df = pd.read_csv("/home/wagner-barbosa/Python_Learn/output_chronos_formated/df_chronos2__27_03_2026.csv")
@@ -10,10 +10,10 @@ df['timestamp'] = pd.to_datetime(df['timestamp'])
 fig, ax = plt.subplots(figsize=(12, 6))
 plt.style.use('default')
 
-ax.plot(df["timestamp"], df['ytrue'], color='#d3d3d3', alpha = 0.8, linewidth=1.0, label='Water_produced')
+ax.plot(df["timestamp"], df['ytrue0'], color='#d3d3d3', alpha = 0.8, linewidth=1.0, label='Water_produced')
 
 #-- PLOTS CHRONOS --
-ax.plot(df["timestamp"], df["yhat"], color="#2554b9", linewidth=1.3, alpha=0.6, label='Chronos2\nRMSE: 6776.47\nMAE: 6130.97\nMAPE: 2.75\nParam: 120M')
+ax.plot(df["timestamp"], df["yhat0"], color="#2554b9", linewidth=1.3, alpha=0.6, label='Chronos2\nR20: 0.768 RMSE0: 7077.04\nMAE0: 5418.733 MAPE0: 0.025')
 
 #-- PLOTS BASE MODELS --
 #ax.plot(df["ds"], df["Rf"], color="#b92525", linewidth=1.3, alpha=0.6, label='Random Forest RMSE: 9042.34')
@@ -39,5 +39,5 @@ plt.legend(frameon=False, loc='upper left', fontsize=9)
 plt.grid(axis='y', linestyle='--', alpha=0.3)
 
 plt.tight_layout()
-plt.savefig("/home/wagner-barbosa/Python_Learn/Mlforecast/Graphs/Chronos_2_w_covariate")
+plt.savefig("/home/wagner-barbosa/Python_Learn/Mlforecast/Graphs/Chronos_2_w_10_covariate")
 plt.show()
