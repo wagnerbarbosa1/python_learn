@@ -5,6 +5,7 @@ import torch
 import os
 import datetime
 from sklearn.metrics import mean_squared_error, mean_absolute_error, mean_absolute_percentage_error, r2_score
+import matplotlib.pyplot as plt
 
 
 
@@ -23,20 +24,20 @@ class ExpandingWindow:
 
             yield trainidxs, testidxs
     
-df = pd.read_csv("/home/wagner-barbosa/Python_Learn/df_chronos2_N_covariates_no_repeat.csv")
-#df["timestamp"] = pd.to_datetime(df["timestamp"])
+df = pd.read_csv("/home/wagner-barbosa/Python_Learn/datasets/df_chronos2_10_covariates_no_repeat.csv")
+df["timestamp"] = pd.to_datetime(df["timestamp"])
 
 pipeline = Chronos2Pipeline.from_pretrained(
     "amazon/chronos-2",
     device_map="cuda",
-    torch_dtype=torch.bfloat16 #é um tipo bom para IA porque representa grandes escalas sem usar tanta memoria quanto float32
+    torch_dtype=torch.bfloat32 #é um tipo bom para IA porque representa grandes escalas sem usar tanta memoria quanto float32
 )
 
 expanding_window_test = ExpandingWindow(
     n_samples=len(df),
     trainw= 385, #o tamanho da janela inicial
-    step=1,
-    horizon=2 #teste e passo
+    step=1, #passo
+    horizon=2 #horizonte de previsao
 )
 
 resultsEW_val = dict(ytrue0=[], ytrue1=[], yhat0=[], yhat1=[])
@@ -48,7 +49,7 @@ for i, (trainidxs, testidxs) in enumerate(expanding_window_test.split()):
 
     # Dados de validaçãok
     y_t = df[testidxs]
-    context_future = y_t.drop("water_produced", axis=1)
+    context_future = y_t.drop(["water_produced", "volume_trend_7d"], axis=1) 
 
     predictions = pipeline.predict_df(
         context_df,
@@ -74,6 +75,8 @@ for i, (trainidxs, testidxs) in enumerate(expanding_window_test.split()):
 
 
 df_result = pd.DataFrame(resultsEW_val)
+df_result["timestamp"] = df["timestamp"].iloc[expanding_window_test.trainw:]
+df_result["timestamp"] = pd.to_datetime(df["timestamp"])
 
 rmse0 = round(np.sqrt(mean_squared_error(df_result["ytrue0"], df_result["yhat0"])), 3)
 mae0 = round(mean_absolute_error(df_result["ytrue0"], df_result["yhat0"]), 3)
@@ -95,11 +98,44 @@ print("R2 : ", r21)
 print("MAE : ", mae1)
 print("MAPE : ", mape1)
 
-# Data e hora atuais
+fig, ax = plt.subplots(figsize=(12, 6))
+plt.style.use('default')
+
+ax.plot(df_result["timestamp"], df_result["ytrue0"], color='#d3d3d3', alpha = 0.8, linewidth=1.0, label='Water_produced')
+
+ax.plot(df_result["timestamp"], df_result["yhat0"], color="#2554b9", linewidth=1.3, alpha=0.6, label='Chronos2')
+
+plt.title('Chronos2 x Water_produced', 
+          fontsize=16, loc='left', pad=20, color='#333333')
+
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+ax.spines['left'].set_color('#cccccc')
+ax.spines['bottom'].set_color('#cccccc')
+
+
+ax.tick_params(axis='both', colors='#666666')
+
+
+plt.legend(frameon=False, loc='upper left', fontsize=9)
+
+
+plt.grid(axis='y', linestyle='--', alpha=0.3)
+
+plt.tight_layout()
+
+output_graph = "chronos_graph"
+if not os.path.exists(output_graph):
+    os.makedirs(output_graph)
+
+
 current_time = datetime.datetime.now()
 
-# Formatação data e hora
 timestamp = current_time.strftime("%Y-%m-%d-%H-%M-%S")
+
+graphs_file = os.path.join(output_graph, f"graph_chronos_{timestamp}")
+
+plt.savefig(graphs_file)
 
 # diretórios
 output_dir = "chronos_metrics_directory"

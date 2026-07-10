@@ -3,8 +3,10 @@ import pandas as pd
 import numpy as np
 
 
-df = pd.read_csv("/home/wagner-barbosa/Python_Learn/output_chronos_formated/df_chronos_tiny_27_03_2026.csv")
+df = pd.read_csv("/home/wagner-barbosa/Python_Learn/chronos_forecast_yhat_ytrue/results_chronos_2026-05-21-22-01-30.csv")
 #df['ytrue'] = df['ytrue'].astype(str).str.replace('[', '').str.replace(']', '').astype(float)
 #df['yhat'] = df['yhat'].astype(str).str.replace('[', '').str.replace(']', '').astype(float)
-rmse = np.sqrt(mean_squared_error(y_true=df['ytrue'], y_pred=df['yhat']))
-print(rmse)
+desvio_padrao = np.std(df['yhat0'] - df['ytrue0'])
+desvio_padrao2 = np.std(df['yhat1'] - df['ytrue1'])
+print(desvio_padrao)
+print(desvio_padrao2)

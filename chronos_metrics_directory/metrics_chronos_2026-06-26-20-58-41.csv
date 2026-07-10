@@ -1,0 +1,2 @@
+model,rmse0,mae0,mape0,r20,rmse1,mae1,mape1,r21,split
+CHRONOS-EW,9300.572,7405.418,0.035,0.6,10420.169,8221.716,0.038,0.496,test
